@@ -3,6 +3,8 @@ package io.github.quafadas.millSite
 import mill.api.Discover
 import mill.api.Task
 import mill.api.Task.Simple
+import mill.scalalib.JavaModule
+import mill.scalalib.ScalaModule
 import mill.scalalib.UnidocModule
 import mill.testkit.TestRootModule
 import mill.testkit.UnitTester
@@ -26,6 +28,13 @@ object SearchTests extends TestSuite:
       .search(SearchRequest(query, 10, 0, Some(Nil), None, lastTermPrefix = true))
       .fold(err => throw new Exception(err), _.map(_.fields("path")))
   end search
+
+  /** Links of the definitions matching `query` in an API index, best first. */
+  private def searchApi(index: Array[Byte], query: String): List[String] =
+    Searcher
+      .default(MultiIndex.codec.decodeValue(BitVector(index)).require)
+      .search(SearchRequest(query, 10, 0, Some(Nil), None, lastTermPrefix = true))
+      .fold(err => throw new Exception(err), _.map(_.fields("link")))
 
   def tests: Tests = Tests {
     test("search is on by default, and finds pages") {
@@ -96,6 +105,67 @@ object SearchTests extends TestSuite:
         assert(!os.exists(siteRoot / "search"))
         assert(!os.read(siteRoot / "index.html").contains("search-top-bar"))
       }
+    }
+
+    test("the API docs are searchable, unless enableApiSearch = false") {
+      trait Site extends SiteModule:
+        override def scalaVersion: Simple[String] = Config.scalaVersion
+
+      object build extends TestRootModule with Site:
+        lazy val common: ScalaModule = new ScalaModule:
+          override def scalaVersion: Simple[String] = Config.scalaVersion
+        override def unidocDeps: Seq[JavaModule] = Seq(common)
+
+        lazy val off: Site = new Site:
+          override def unidocDeps: Seq[JavaModule] = Seq(common)
+          override def enableApiSearch: Simple[Boolean] = Task(false)
+
+        lazy val millDiscover = Discover[this.type]
+      end build
+
+      UnitTester(build, resourceFolder / "unidoc_example").scoped { eval =>
+        val Right(result) = eval(build.siteGen).runtimeChecked
+        val siteRoot = result.value.path
+
+        val Seq(link) = searchApi(os.read.bytes(siteRoot / "search" / "apiIndex.idx"), "method").runtimeChecked
+        val Array(page, anchor) = link.split('#').runtimeChecked
+        assert(os.read(siteRoot / "api" / os.SubPath(page)).contains(s"id=\"$anchor\""))
+
+        assert(os.exists(siteRoot / "search" / "api-search.js"))
+        assert(os.read(siteRoot / "index.html").contains("\"search/api-search.js\""))
+        assert(os.read(siteRoot / "random" / "bah2.html").contains("\"../search/api-search.js\""))
+
+        os.copy(build.moduleDir / "docs", build.off.moduleDir / "docs", createFolders = true)
+        val Right(withoutApi) = eval(build.off.siteGen).runtimeChecked
+        assert(os.exists(withoutApi.value.path / "search" / "searchIndex.idx"))
+        assert(!os.exists(withoutApi.value.path / "search" / "apiIndex.idx"))
+        assert(!os.read(withoutApi.value.path / "index.html").contains("api-search"))
+      }
+    }
+
+    test("API results are ranked by how well the name matches") {
+      def definition(kind: String, name: String, signature: String, owner: String = "pkg.Site") =
+        ApiSearch.Definition(s"$name.html#", name, signature, owner, kind)
+      val index = ApiSearch.index(
+        Seq(
+          definition("def", "run", "run(search: Search): Unit"),
+          definition("def", "enableSearch", "enableSearch: Boolean"),
+          definition("class", "Search", "Search", "pkg"),
+          definition("def", "toHTMLPage", "toHTMLPage: String")
+        )
+      )
+      assert(searchApi(index, "search") == List("Search.html", "enableSearch.html", "run.html"))
+      assert(searchApi(index, "enableS") == List("enableSearch.html"))
+      assert(searchApi(index, "html") == List("toHTMLPage.html"))
+      assert(searchApi(index, "Site.run") == List("run.html"))
+    }
+
+    test("Scaladoc's list of definitions is read, without its front page") {
+      val data = """pages = [{"l":"index.html#","e":false,"i":"","n":"t","t":"t","d":"","k":"static","x":""},
+                   |{"l":"pkg/Foo$.html#x-0","e":false,"i":"","n":"x","t":"x: Seq[Int]","d":"pkg.Foo","k":"def","x":""}];""".stripMargin
+      assert(
+        ApiSearch.definitions(data) == Seq(ApiSearch.Definition("pkg/Foo$.html#x-0", "x", "x: Seq[Int]", "pkg.Foo", "def"))
+      )
     }
   }
 end SearchTests
