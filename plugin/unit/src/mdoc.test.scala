@@ -22,7 +22,6 @@ object MdocTests extends TestSuite:
 
       UnitTester(build, resourceFolder / "mdoc_basic").scoped { eval =>
         val Right(result) = eval(build.mdoc2).runtimeChecked
-        println(result)
         val resultPath = result.value.path
         assert(
           os.exists(resultPath / "hi.mdoc.md")

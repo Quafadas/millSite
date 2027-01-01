@@ -19,7 +19,7 @@ This plugin combines several documentation tools into a cohesive workflow:
 | `plugin/src/mdoc_worker.scala` | `MdocWorker` - runs mdoc inside Mill, and caches its output |
 | `plugin/src/laika_plugin.scala` | `LaikaModule` - converts markdown to HTML using Laika |
 | `plugin/src/notebook.scala` | `NotebookConverter` - converts Jupyter notebooks (`.ipynb`) to Markdown pages during `stageSite` |
-| `plugin/src/site_jsplugin.scala` | `SiteJsModule` - Scala.js integration for interactive examples |
+| `plugin/src/site_jsplugin.scala` | `SiteJSModule` - Scala.js integration for interactive examples |
 | `plugin/src/versions.scala` | Dependency version constants |
 | `plugin/src/classpath.help.scala` | Classpath resolution helpers |
 

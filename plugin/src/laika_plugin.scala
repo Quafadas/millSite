@@ -302,13 +302,6 @@ trait LaikaModule extends Module:
           }
           .unsafeRunSync()
 
-        // if(includeApi()) {
-        //   val apiSite = unidocs.unidocSite()
-        //   os.copy(apiSite.path, Task.dest / "api", mergeFolders = true)
-        // } else {
-        //   ()
-        // }
-
         PathRef(Task.dest)
       }
     }

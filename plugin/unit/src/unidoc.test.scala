@@ -37,19 +37,11 @@ object UnidocTests extends TestSuite:
         assert(os.exists(apiDocPath / "api" / "index.html"))
 
         val Right(_) = eval(build.laika.unidocs.unidocLocal).runtimeChecked
-        // println(unidoc.value.path)
 
         val Right(_) = eval(build.mdocModule.mdoc2).runtimeChecked
 
-        val Right(_) = eval(build.siteGen).runtimeChecked
-        // If the "with API "
-
-      //   val Right(result) = eval(build.siteGen)
-
-      //   println(result)
-      //   val resultPath = result.value.path
-      //   println(resultPath)
-      // }
+        val Right(site) = eval(build.siteGen).runtimeChecked
+        assert(os.exists(site.value.path / "api" / "index.html"))
       }
     }
   }

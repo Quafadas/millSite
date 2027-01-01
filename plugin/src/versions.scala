@@ -3,7 +3,6 @@ package io.github.quafadas.millSite
 private object Versions:
   val mdocVersion = "2.10.0"
   val domVersion = "2.8.1"
-  val scalaVersion = "3.9.0"
   val scalaJsVersion = "1.23.0"
   val scalaMetaVersion = "4.17.4"
 

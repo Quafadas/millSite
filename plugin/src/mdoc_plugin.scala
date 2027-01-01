@@ -21,7 +21,11 @@ import mill.scalalib.*
   * ==Usage==
   * Mix this trait into your Mill build module:
   *
-  * {{{n object docs extends MdocModule { override def scalaVersion = "3.3.1" override def moduleDeps = Seq(myLibrary) }
+  * {{{
+  * object docs extends MdocModule {
+  *   override def scalaVersion = "3.9.0"
+  *   override def moduleDeps = Seq(myLibrary)
+  * }
   * }}}
   *
   * ==File Naming Convention==
