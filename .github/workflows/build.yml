@@ -1,4 +1,8 @@
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  pull_request:
 
 permissions:
   id-token: write
@@ -57,7 +61,7 @@ jobs:
           MILL_SONATYPE_USERNAME: ${{ secrets.MILL_SONATYPE_USERNAME }}
 
   site:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -72,11 +76,9 @@ jobs:
       - run: ./millw site.siteGen
       - name: Setup Pages
         uses: actions/configure-pages@main
-      - uses: actions/upload-artifact@main
+      - uses: actions/upload-pages-artifact@main
         with:
-          name: page
           path: out/site/laika/generateSite.dest
-          if-no-files-found: error
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -89,14 +91,6 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/download-artifact@main
-      with:
-        name: page
-        path: .
-    - uses: actions/configure-pages@main
-    - uses: actions/upload-pages-artifact@main
-      with:
-        path: .
     - name: Deploy to GitHub Pages
       id: deployment
       uses: actions/deploy-pages@main
