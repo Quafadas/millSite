@@ -108,12 +108,12 @@ trait LaikaModule extends Module:
 
   /** The URL of the project's source repository.
     *
-    * Used to generate the GitHub icon link in the navigation bar. Override this with your actual repository URL.
+    * Used to generate the GitHub icon link in the navigation bar. Empty by default, which leaves the icon out.
     *
     * @return
     *   the repository URL string
     */
-  def repoUrl: Simple[String] = Task("https://github.com/example/repo")
+  def repoUrl: Simple[String] = Task("")
 
   /** The latest version of the documented library.
     *
@@ -163,9 +163,9 @@ trait LaikaModule extends Module:
   /** Worker task that builds the Helium theme configuration.
     *
     * Configures the Laika Helium theme with:
-    *   - Top navigation bar with home, API docs (if enabled), and GitHub links
+    *   - Top navigation bar with home, API docs (if enabled), and GitHub (if [[repoUrl]] is set) links
     *   - Content layout with 85vw content width and 15vw navigation
-    *   - Inline JavaScript for Server-Sent Events live reload support
+    *   - Inline JavaScript for Server-Sent Events live reload support, which only runs on localhost
     *   - Inline CSS for rendered notebook outputs
     *
     * Override this to customize the theme appearance.
@@ -174,14 +174,13 @@ trait LaikaModule extends Module:
     *   the configured Helium theme builder
     */
   def helium = Task.Anon {
-    val repoLink =
-      IconLink.external(repoUrl(), HeliumIcon.github)
+    val repoLink = Option.when(repoUrl().nonEmpty)(IconLink.external(repoUrl(), HeliumIcon.github))
     val apiLink = if includeApi() then Seq(IconLink.internal(Root / "api/index.html", HeliumIcon.api)) else Seq.empty
 
     Helium.defaults.site
       .topNavigationBar(
         homeLink = IconLink.internal(Root / "index.md", HeliumIcon.home),
-        navLinks = apiLink :+ repoLink
+        navLinks = apiLink ++ repoLink
       )
       .site
       .layout(
@@ -190,17 +189,20 @@ trait LaikaModule extends Module:
       )
       .site
       .inlineJS(
-        // The dev server puts the id of the current build in index.html. Sending it back means a page that missed a
-        // refresh while loading is told to reload as soon as it connects.
-        """const build = document.querySelector('meta[name="sjsls-build"]')?.content;
-const sse = new EventSource("/refresh/v1/sse" + (build ? "?build=" + encodeURIComponent(build) : ""));
-sse.addEventListener("message", (e) => {
-const msg = JSON.parse(e.data);
+        // The dev server only listens on localhost, so published sites don't try to connect to it.
+        // It puts the id of the current build in index.html. Sending it back means a page that missed a refresh while
+        // loading is told to reload as soon as it connects.
+        """if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+  const build = document.querySelector('meta[name="sjsls-build"]')?.content;
+  const sse = new EventSource("/refresh/v1/sse" + (build ? "?build=" + encodeURIComponent(build) : ""));
+  sse.addEventListener("message", (e) => {
+    const msg = JSON.parse(e.data);
 
-if ("KeepAlive" in msg) console.log("KeepAlive");
+    if ("KeepAlive" in msg) console.log("KeepAlive");
 
-if ("PageRefresh" in msg) location.reload();
-});
+    if ("PageRefresh" in msg) location.reload();
+  });
+}
 """
       )
       .site

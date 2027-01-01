@@ -125,8 +125,8 @@ trait MdocModule extends ScalaModule:
 
   /** Key-value pairs to substitute in documentation via Mdoc's site variables.
     *
-    * These variables can be referenced in Markdown files using `@@VERSION@@` syntax. For example, adding
-    * `"VERSION" -> "1.0.0"` allows `@@VERSION@@` in docs to be replaced with `1.0.0`.
+    * These variables can be referenced in Markdown files using `@VERSION@` syntax. For example, adding
+    * `"VERSION" -> "1.0.0"` allows `@VERSION@` in docs to be replaced with `1.0.0`.
     *
     * @return
     *   sequence of (key, value) pairs for variable substitution

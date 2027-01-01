@@ -42,6 +42,12 @@ object SiteTests extends TestSuite:
           os.exists(resultPath / "index.html")
         )
 
+        val index = os.read(resultPath / "index.html")
+        // repoLink isn't set, so there is no icon for it
+        assert(!index.contains("github"))
+        // published sites don't try to connect to the dev server
+        assert(index.contains("includes(location.hostname)"))
+
         // notebooks pass through mdoc untouched, then render as pages
         assert(os.read(resultPath / "notebook.html").contains("fromNotebook: Int = 1"))
         assert(os.exists(resultPath / "notebook.ipynb"))
