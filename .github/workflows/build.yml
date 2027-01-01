@@ -25,6 +25,7 @@ jobs:
       - run: ./millw plugin.compile
       - run: ./millw plugin.unit
       - run: ./millw plugin.publishLocal
+      - run: ./scripts/check-quickstart.sh
 
   publish:
     if: github.repository == 'Quafadas/millSite' && contains(github.ref, 'refs/tags/')

@@ -32,6 +32,7 @@ object ServeTests extends TestSuite:
         override def latestVersion: Simple[String] = "0.0.0"
         override def port = freePort
         override def openBrowser = false
+        override def logLevel = "warn"
 
         lazy val millDiscover = Discover[this.type]
       end build
@@ -39,6 +40,9 @@ object ServeTests extends TestSuite:
       val resourceFolder = os.Path(sys.env("MILL_TEST_RESOURCE_DIR"))
 
       UnitTester(build, resourceFolder / "simple_site").scoped { eval =>
+        val Right(config) = eval(build.lcs).runtimeChecked
+        assert(config.value.logLevel == "warn")
+
         val Right(_) = eval(build.serve).runtimeChecked
 
         val index = get("/index.html")

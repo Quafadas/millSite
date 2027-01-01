@@ -90,12 +90,12 @@ trait SiteModule extends Module:
 
   /** URL to the project's source repository.
     *
-    * Used for the GitHub icon link in the site navigation bar. Override with your actual repository URL.
+    * Used for the GitHub icon link in the site navigation bar. Empty by default, which leaves the icon out.
     *
     * @return
     *   the repository URL string
     */
-  def repoLink = Task("<repo-link>")
+  def repoLink = Task("")
 
   /** The latest release version of your library.
     *
@@ -139,17 +139,17 @@ trait SiteModule extends Module:
 
   /** The Scala version for documentation compilation.
     *
-    * This must be overridden - there is no default. The version should match the Scala version used by the library
+    * There is no default, so the build doesn't compile until you set this. The version should match the Scala version used by the library
     * being documented.
     *
     * @return
     *   the Scala version string (e.g., "3.3.1")
     */
-  def scalaVersion: Simple[String] = Task(???) // force the user to set this themselves.
+  def scalaVersion: Simple[String]
 
   /** Site variables for Mdoc substitution.
     *
-    * Key-value pairs available in Markdown files using `@@KEY@@` syntax. By default includes `VERSION` set to
+    * Key-value pairs available in Markdown files using `@KEY@` syntax. By default includes `VERSION` set to
     * [[latestVersion]].
     *
     * @return
@@ -308,13 +308,13 @@ trait SiteModule extends Module:
 
   /** Log level for the development server.
     *
-    * Controls verbosity of server output. Defaults to "debug".
+    * Controls verbosity of server output. One of "trace", "debug", "info", "warn" or "error". Defaults to "info".
     *
     * @return
     *   the log level string
     */
   def logLevel = Task {
-    "debug"
+    "info"
   }
 
   // def assets = Task {
@@ -329,6 +329,7 @@ trait SiteModule extends Module:
     *   - Port from [[port]]
     *   - Site directory from [[sitePathOnly]]
     *   - Browser auto-open controlled by [[openBrowser]]
+    *   - Log level from [[logLevel]]
     *   - Live-reload via [[updateServer]] topic
     *
     * @return
@@ -343,6 +344,7 @@ trait SiteModule extends Module:
         // outDir = Some(assets().path.toString()),
         port =
           com.comcast.ip4s.Port.fromInt(port_).getOrElse(throw new IllegalArgumentException(s"invalid port: ${port_}")),
+        logLevel = logLevel(),
         indexHtmlTemplate = Some(sitePathOnly_),
         buildTool = io.github.quafadas.sjsls.NoBuildTool(),
         openBrowserAt = "/index.html",

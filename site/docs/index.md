@@ -9,31 +9,30 @@ Aims to provide
 
 ## Getting started
 
-Quickstart `build.mill` to publish a website, for a module `foo`, which extends `PublishModule`
-
-
-Current version is : `io.github.quafadas:millSite_mill1_3.8:@VERSION@`
-
+Quickstart `build.mill` to publish a website for a module `foo`:
 
 ```scala
-//| mill-version: 1.1.0-RC4
+//| mill-version: 1.3.1
 //| mill-jvm-version: 21
 //| mvnDeps:
-//| - io.github.quafadas:millSite_mill1_3.8:@VERSION@
+//| - io.github.quafadas:millSite_mill1_3.9:@VERSION@
 
+import mill.*
+import mill.scalalib.*
 import io.github.quafadas.millSite.SiteModule
 
-object foo extends ScalaModule with PublishModule{}
-
-object site extends SiteModule {
-  override def scalaVersion = "3.8.1"
-  override def unidocTitle = Task("Mill Site API Documentation")
-  def unidocDeps: Seq[JavaModule] = Seq(plugin)
-
-
+object foo extends ScalaModule {
+  def scalaVersion = "3.9.0"
 }
 
+object site extends SiteModule {
+  override def scalaVersion = "3.9.0"
+  override def unidocDeps = Seq(foo)
+  override def unidocTitle = Task("Foo API")
+  override def repoLink = Task("https://github.com/you/foo")
+}
 ```
+
 which expects
 
 ```
@@ -45,7 +44,7 @@ build.mill
     ├── docs/
     │   └── index.md
 ```
-with which, it shoudl be possible to run in the terminal.
+`index.md` can be as short as `# Hello`. Then run this in the terminal:
 
 ```console
 $ mill -w site.serve
