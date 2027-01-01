@@ -43,11 +43,41 @@ object MdocTests extends TestSuite:
           os.exists(resultPath / "assets" / "GHA_setup.png")
         )
 
-        // Run again and assert mdoc worker was not invoked (in-memory cache used)
-        val Right(countAfterFirst) = eval(build.mdocWorkerRunCount).runtimeChecked
+        def runCount = eval(build.mdocWorkerRunCount).runtimeChecked match
+          case Right(count) => count.value
+        def hi = os.read(resultPath / "hi.mdoc.md")
+        val docs = build.moduleDir / "docs"
+        assert(runCount == 1)
+
+        // nothing changed
         val Right(_) = eval(build.mdoc2).runtimeChecked
-        val Right(countAfterSecond) = eval(build.mdocWorkerRunCount).runtimeChecked
-        assert(countAfterSecond.value == countAfterFirst.value)
+        assert(runCount == 1)
+
+        // assets are copied without running mdoc
+        os.write(docs / "assets" / "new.txt", "new")
+        val Right(_) = eval(build.mdoc2).runtimeChecked
+        assert(runCount == 1)
+        assert(os.exists(resultPath / "assets" / "new.txt"))
+        assert(hi.contains("// res1: Int = 42"))
+
+        // editing one page keeps the others
+        os.write.append(docs / "bah.md", "\n\nEdited\n")
+        val Right(_) = eval(build.mdoc2).runtimeChecked
+        assert(runCount == 2)
+        assert(os.read(resultPath / "bah.md").contains("Edited"))
+        assert(hi.contains("// res1: Int = 42"))
+
+        // changing the library runs the examples again, though no page changed
+        val library = build.moduleDir / "src" / "FooPackage.scala"
+        os.write.over(library, os.read(library).replace("42", "43"))
+        val Right(_) = eval(build.mdoc2).runtimeChecked
+        assert(runCount == 3)
+        assert(hi.contains("// res1: Int = 43"))
+
+        // an example that no longer compiles fails the build, and is only tried once
+        os.write.over(library, os.read(library).replace("fooMethod", "renamed"))
+        assert(eval(build.mdoc2).isLeft)
+        assert(runCount == 4)
       }
     }
   }
