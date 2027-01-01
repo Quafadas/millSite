@@ -1,6 +1,5 @@
 package io.github.quafadas.millSite
 
-import coursier.maven.MavenRepository
 import io.github.quafadas.millSite.ClasspathHelp.*
 import mill.*
 import mill.api.PathRef
@@ -217,49 +216,4 @@ trait SiteJSModule extends ScalaJSModule:
   override def scalacPluginMvnDeps = super.scalacPluginMvnDeps() ++ Seq(
     mvn"org.scala-js:scalajs-compiler_2.13.18:${scalaJSVersion()}"
   )
-
-  /** Maven dependencies for Mdoc with Scala.js support.
-    *
-    * Includes mdoc, mdoc-js, and the Scala 3 compiler/library. Excludes bundled Scala compiler to use the version from
-    * [[scalaVersion]].
-    *
-    * @return
-    *   sequence of Mdoc dependencies
-    */
-  def mdocDep = Task {
-    artifactScalaVersion() match
-      case "3" =>
-        Seq(
-          mvn"org.scalameta::mdoc-js:${mdocVersion()}",
-          mvn"org.scalameta::mdoc:${mdocVersion()}"
-            .exclude("org.scala-lang" -> "scala3-compiler_3")
-            .exclude("org.scala-lang" -> "scala3-library_3"),
-          mvn"org.scala-lang::scala3-compiler:${scalaVersion()}",
-          mvn"org.scala-lang:scala3-library:${scalaVersion()}",
-          mvn"org.scala-lang::tasty-core:${scalaVersion()}",
-          mvn"org.scala-lang.modules::scala-xml:2.5.0"
-        )
-      case _ => ???
-
-  }
-
-  /** Mdoc dependencies bound to the current Scala version.
-    *
-    * Converts [[mdocDep]] to bound dependencies for resolution.
-    *
-    * @return
-    *   sequence of bound Mdoc dependencies
-    */
-  def mdocDepBound = Task {
-    mdocDep().map(Lib.depToBoundDep(_, scalaVersion()))
-  }
-
-  /** Resolved classpath for Mdoc libraries.
-    *
-    * Resolves all Mdoc dependencies including the Scala.js worker.
-    *
-    * @return
-    *   resolved Mdoc library JARs
-    */
-  def mDocLibs = Task(Lib.resolveDependencies(repositories().map(MavenRepository(_)), mdocDepBound(), false))
 end SiteJSModule
