@@ -48,6 +48,14 @@ object MdocJsTests extends TestSuite:
           os.read.lines(resultPath / "hi.md").mkString("").contains("BarJsPackage.BarJsObj.barMethod")
         )
 
+        // the page's Javascript is kept when only another page changes
+        val scripts = Seq("hi.md.js", "mdoc.js")
+        assert(scripts.forall(f => os.exists(resultPath / f)))
+        os.write(build.moduleDir / "jvm" / "docs" / "other.md", "# Other")
+        val Right(_) = eval(build.jvm.mdoc2).runtimeChecked
+        assert(os.exists(resultPath / "other.md"))
+        assert(scripts.forall(f => os.exists(resultPath / f)))
+
       }
     }
   }

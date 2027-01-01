@@ -1,15 +1,9 @@
 package io.github.quafadas.millSite
 
-import java.net.URLClassLoader
-
-import scala.util.boundary
-
 import io.github.quafadas.millSite.ClasspathHelp.*
 import mill.*
-import mill.api.Result
 import mill.api.Task.Simple
 import mill.scalalib.*
-import mill.util.Jvm
 
 /** A Mill module trait that provides integration with Mdoc for typesafe documentation.
   *
@@ -31,7 +25,8 @@ import mill.util.Jvm
   * }}}
   *
   * ==File Naming Convention==
-  * Files ending in `.mdoc.md` are processed by Mdoc. Regular `.md` files are copied as-is to the output directory.
+  * All Markdown files are processed by Mdoc, so site variables work in any of them. By convention, pages with compiled
+  * Scala code end in `.mdoc.md`. Other files are copied as they are.
   *
   * @see
   *   [[SiteJSModule]] for Scala.js integration
@@ -77,10 +72,6 @@ trait MdocModule extends ScalaModule:
     moduleDeps.foldLeft(Set[JavaModule]())((acc, dep) => loop(acc, dep))
   end findAllTransitiveDeps
 
-  // override def docSources = Task {
-  //   Task.traverse(findAllTransitiveDeps.toSeq)(_.docSources)().flatten
-  // }
-
   /** Compile classpath including all transitive publish module dependencies.
     *
     * Extends the default compile classpath to include classpaths from all modules found by [[findAllTransitiveDeps]],
@@ -103,13 +94,6 @@ trait MdocModule extends ScalaModule:
     *   the Mdoc version string
     */
   def scalaMdocVersion: T[String] = Task(Versions.mdocVersion)
-
-  // def scalaMetaDeps = Task {
-  //   Seq(
-  //     mvn"org.scalameta:common_2.13:4.13.9",
-  //     mvn"org.scalameta::scalameta:4.13.9"
-  //   )
-  // }
 
   /** Maven dependencies required for Mdoc processing.
     *
@@ -201,28 +185,6 @@ trait MdocModule extends ScalaModule:
     */
   def docDir: Simple[PathRef] = Task.Source(mdocDir)
 
-  // def mdocFiles: Task[Seq[PathRef]] = Task {
-  //   println("mdoc files")
-  //   os.walk(docDir().path)
-  //   .filter(_.toString().endsWith("mdoc.md")).map(PathRef(_))
-  // }
-
-  // def mdFiles: Task[Seq[PathRef]] = Task {
-  //   println("mdFiles")
-  //   os.walk(docDir().path).filter(f => !f.toString().endsWith("mdoc.md") && f.toString().endsWith(".md")).map(PathRef(_))
-  // }
-
-  // def scalametaCommon = Task {
-  //   Seq(
-  //     mvn"org.scalameta:common_2.13:4.13.9",
-  //     mvn"org.scalameta::scalameta:4.13.9"
-  //   )
-  // }
-
-  // def scalaMetaCommonLib = Task {
-  //   defaultResolver().classpath(scalametaCommon())
-  // }
-
   /** Configures command-line arguments for Mdoc invocation.
     *
     * Builds the argument list including:
@@ -240,14 +202,8 @@ trait MdocModule extends ScalaModule:
   def mdocArgs: Task[Seq[String]] = Task {
     val cp = compileClasspath().map(_.path)
     val runCp = runClasspath().map(_.path)
-    // val scalametaCommon = scalaMetaCommonLib().map(_.path)
     val siteVars = siteVariables().toSeq.flatMap { case (k, v) => Seq(s"--site.$k", v) }
 
-    jsSiteModule.moduleDeps.isEmpty match
-      case true  => Seq.empty[String]
-      case false => Seq("--js-classpath", jsSiteModule.jsclasspath())
-
-    // val toProcess = mdocFiles()
     val importMap =
       if jsSiteModule.scalaJSImportMap().isEmpty then None
       else
@@ -263,7 +219,6 @@ trait MdocModule extends ScalaModule:
       ++ importMap.fold(Seq.empty[String])(i => Seq("--import-map-path", i))
       ++ (if scalaCOpts.nonEmpty then Seq("--scalac-options", scalaCOpts.mkString(" ")) else Seq.empty[String])
       ++ siteVars
-    // ++ jsArgs
   }
 
   private def mdocWorker = Task.Worker {
@@ -275,60 +230,58 @@ trait MdocModule extends ScalaModule:
     if perfLogs then println("mdoc: enabled metrics printing")
     end if
 
-    new MdocWorker(mdocClassPath(), forkArgs(), argLogs, perfLogs)
+    new MdocWorker(mdocClassPath(), forkArgs(), argLogs, perfLogs, () => mdocRuns.incrementAndGet())
   }
 
-  /** Runs mdoc to generate processed documentation into this task's destination directory.
+  /** Identifies the contents of everything besides the docs that affects mdoc's output. Its arguments only hold paths,
+    * which stay the same when a library is recompiled.
+    */
+  private def mdocInputsFingerprint = Task {
+    val js =
+      if jsSiteModule.moduleDeps.isEmpty then Seq.empty[PathRef]
+      else jsSiteModule.runClasspath() :+ jsSiteModule.mdocJsProperties()
+    val importMap = jsSiteModule.mdocJsImportMap()
+    (runClasspath() ++ compileClasspath() ++ js :+ importMap).map(ref => s"${ref.path}:${ref.sig}").mkString("\n")
+  }
+
+  /** Runs mdoc on [[docDir]], writing the processed documentation to this task's destination directory.
     *
-    * Behavior:
-    *   - Ensures sources are compiled and documentation inputs are up to date by invoking `compile()` and `docDir()`.
-    *   - Builds CLI arguments from `mdocArgs()`, appending `--out` pointing to `Task.dest`.
-    *   - Resolves the mdoc runtime classpath from `mDocLibs()` and invokes `mdoc.Main` in a forked JVM with the
-    *     configured JVM arguments (`forkArgs()`) and environment (`forkEnv()`).
+    * mdoc runs inside Mill's process. Its output is kept in memory, so that only pages that changed are processed again,
+    * unless the code or settings they depend on changed too.
     *
-    * The resulting documentation is written under `Task.dest` and returned as a `PathRef`.
-    *
-    * Side effects:
-    *   - Writes/overwrites files under this task’s destination directory.
-    *
-    * Failure conditions:
-    *   - Fails if the mdoc process exits non‑zero or if required dependencies are unavailable.
+    * Fails if mdoc reports an error, such as an example that doesn't compile.
     *
     * @return
     *   a `PathRef` pointing to the directory containing the generated documentation.
     */
-
   def mdoc2: Task.Simple[PathRef] = Task {
     compile()
-    docDir() // force dependency tracking
+    val args = mdocArgs()
+    // The worker passes the files to process itself
+    val in = args.indexOf("--in")
+    val (inDir, otherArgs) =
+      if in >= 0 then (os.Path(args(in + 1)), args.patch(in, Nil, 2)) else (docDir().path, args)
 
-    val args = mdocArgs() ++ Seq("--out", Task.dest.toString())
-    mdocWorker().run(args)
-    PathRef(Task.dest)
+    val exitCode = mdocWorker().run(otherArgs, mdocInputsFingerprint(), inDir, Task.dest)
+    if exitCode != 0 then Task.fail(s"mdoc failed with exit code $exitCode, see the errors above")
+    else PathRef(Task.dest)
+    end if
   }
 
-  /** Returns the number of times the Mdoc worker has been invoked.
+  /** Returns the number of times mdoc itself has been run. Runs where every page was up to date don't count.
     *
-    * Useful for testing and diagnostics to verify caching behavior. The counter increments each time Mdoc processes
-    * files.
+    * For tests and diagnostics, to check what is cached.
     *
     * @return
-    *   the cumulative run count for the Mdoc worker
+    *   the cumulative run count
     */
-  def mdocWorkerRunCount: Task[Int] = Task {
-    // read the counter from the worker's static stats object
-    // This is intentionally simple and for testing/diagnostics only
-    MdocWorkerStats.get()
-  }
+  def mdocWorkerRunCount: Task.Simple[Int] = Task.Input(mdocRuns.get())
+
+  private val mdocRuns = new java.util.concurrent.atomic.AtomicInteger(0)
 
   /** Whether to print timing metrics after each Mdoc run.
     *
-    * When enabled, prints detailed performance metrics including:
-    *   - Total run time
-    *   - Classloader initialization time
-    *   - Input scanning and hashing time
-    *   - Cache restore/store times
-    *   - Mdoc invocation time
+    * When enabled, prints how many pages were processed, and how long it took.
     *
     * Defaults to `false`. Override to `true` for performance debugging.
     *
@@ -352,367 +305,4 @@ trait MdocModule extends ScalaModule:
   def mdocEnableArgsLogging: Task[Boolean] = Task {
     false
   }
-
-  private object MdocWorkerStats:
-    private val counter = new java.util.concurrent.atomic.AtomicInteger(0)
-    def inc(): Int = counter.incrementAndGet()
-    def get(): Int = counter.get()
-  end MdocWorkerStats
-
-  private final class MdocWorker(
-      classpath: Seq[os.Path],
-      forkArgs: Seq[String],
-      initArgLogging: Boolean,
-      initPrintMetrics: Boolean
-  ) extends AutoCloseable:
-    // Lazily initialized classloader and cached reflection objects so repeated runs reuse expensive resources
-    // Initial flags are passed from Mill tasks so builds can opt into verbose logging or metrics printing
-    private var loader: URLClassLoader = null
-    private var mainObj: AnyRef = null
-    private var processMethod: java.lang.reflect.Method = null
-    // Forward mdoc output to the outer process' stdout (mill's stdout)
-    private val stdout: java.io.PrintStream = System.out
-
-    // in-memory cache: hash -> (relPath -> bytes)
-    private val memoryCache =
-      scala.collection.mutable.Map.empty[String, scala.collection.mutable.Map[String, Array[Byte]]]
-
-    // control printing of per-run arguments (noisy). Store last run args for on-demand inspection.
-    private var verboseArgsLogging = false
-
-    // initialize flags from constructor
-    setVerboseArgsLogging(initArgLogging)
-
-    def setVerboseArgsLogging(enabled: Boolean): Unit = this.synchronized {
-      verboseArgsLogging = enabled
-    }
-
-    private def parseSystemProps: Seq[(String, String)] =
-      forkArgs.collect {
-        case arg if arg.startsWith("-D") =>
-          val kv = arg.drop(2)
-          kv.indexOf('=') match
-            case -1  => kv -> ""
-            case idx => kv.take(idx) -> kv.drop(idx + 1)
-          end match
-      }
-
-    override def close(): Unit = this.synchronized {
-      Option(loader).foreach(_.close())
-      loader = null
-      mainObj = null
-      processMethod = null
-      // Do not close System.out
-    }
-
-    private def ensureInitialized(): Unit =
-      if loader == null then
-        loader = Jvm.createClassLoader(classpath)
-        mainObj = loader.loadClass("mdoc.Main$").getField("MODULE$").get(null)
-        processMethod = mainObj.getClass.getMethod(
-          "process",
-          classOf[Array[String]],
-          classOf[java.io.PrintStream],
-          classOf[java.nio.file.Path]
-        )
-      end if
-    end ensureInitialized
-
-    // Warm up classloader and reflective handles at worker creation to avoid paying
-    // the startup penalty during the first publish run.
-    ensureInitialized()
-
-    private def withSystemProps[T](body: => T): T =
-      val props = parseSystemProps
-      val originals = props.map { case (k, _) => k -> Option(System.getProperty(k)) }
-      props.foreach { case (k, v) => System.setProperty(k, v) }
-      try body
-      finally
-        originals.foreach {
-          case (k, Some(v)) => System.setProperty(k, v)
-          case (k, None)    => System.clearProperty(k)
-        }
-      end try
-    end withSystemProps
-
-    private def sha1(bytes: Array[Byte]): String =
-      val md = java.security.MessageDigest.getInstance("SHA-1")
-      md.digest(bytes).map(b => String.format("%02x", Byte.box(b))).mkString
-    end sha1
-
-    // restore from in-memory cache
-    private def joinPath(base: os.Path, rel: String): os.Path =
-      rel.split('/').foldLeft(base)((b, seg) => b / seg)
-
-    private def restoreFromMemCache(hash: String, relPath: String, outDir: os.Path): Unit =
-      memoryCache.get(hash).flatMap(_.get(relPath)).foreach { bytes =>
-        val dest = joinPath(outDir, relPath)
-        os.makeDir.all(dest / os.up)
-        os.write.over(dest, bytes)
-      }
-
-    // store into in-memory cache
-    private def storeToMemCache(hash: String, relPath: String, outDir: os.Path): Unit =
-      val src = joinPath(outDir, relPath)
-      if os.exists(src) then
-        val bytes = os.read.bytes(src)
-        val m = memoryCache.getOrElseUpdate(hash, scala.collection.mutable.Map.empty)
-        m.update(relPath, bytes)
-      end if
-    end storeToMemCache
-
-    def run(args: Seq[String]): Unit = this.synchronized {
-      // start overall timer for this run
-      val runStart = System.nanoTime()
-
-      // measure classloader initialization (ensureInitialized is idempotent)
-      val t0 = System.nanoTime()
-      ensureInitialized()
-      val t1 = System.nanoTime()
-      val classloaderInitNanos = t1 - t0
-
-      // reset metrics for the next run (no persistent storage; metrics are local to each run)
-
-      // per-run accumulators
-      var restoreNanos = 0L
-      var mdocInvocationNanos = 0L
-      var storeNanos = 0L
-      var fallbackNanos = 0L
-
-      withSystemProps {
-        boundary {
-          mill.api.ClassLoader.withContextClassLoader(loader) {
-            // parse args for --in and --out
-            def getFlagValue(flag: String): Option[String] =
-              args.sliding(2).collectFirst { case Seq(`flag`, v) => v }
-
-            val inOpt = getFlagValue("--in")
-            val outOpt = getFlagValue("--out")
-
-            if inOpt.isEmpty || outOpt.isEmpty then
-              // fallback to default behavior
-              val exitCode =
-                try
-                  MdocWorkerStats.inc()
-                  processMethod
-                    .invoke(
-                      mainObj,
-                      args.toArray,
-                      stdout,
-                      java.nio.file.Path.of(os.pwd.toString())
-                    )
-                    .asInstanceOf[Int]
-                catch
-                  case ite: java.lang.reflect.InvocationTargetException =>
-                    val cause = Option(ite.getCause).getOrElse(ite)
-                    throw new RuntimeException(
-                      s"mdoc invocation failed: ${cause.getClass.getSimpleName}: ${cause.getMessage}",
-                      cause
-                    )
-
-              if exitCode != 0 then throw new RuntimeException(s"mdoc failed with exit code $exitCode")
-              end if
-              boundary.break()
-            end if
-
-            val inDir = os.Path(inOpt.get)
-            val outDir = os.Path(outOpt.get)
-
-            // gather all input files and time the scan+hash phase (include non-markdown assets)
-            val tScanStart = System.nanoTime()
-            val allInputFiles = os
-              .walk(inDir)
-              .filter(os.isFile(_))
-              .toSeq
-
-            allInputFiles.filter { f =>
-              val s = f.toString
-              s.endsWith(".md") || s.endsWith(".mdoc.md")
-            }
-
-            // build config fingerprint (args excluding --in/--out flags and their values and the fork args)
-            def stripFlags(flags: Set[String], arr: Seq[String]): Seq[String] =
-              val buf = scala.collection.mutable.ArrayBuffer.empty[String]
-              var i = 0
-              while i < arr.length do
-                if flags.contains(arr(i)) && i + 1 < arr.length then i += 2
-                else
-                  buf += arr(i)
-                  i += 1
-              end while
-              buf.toSeq
-            end stripFlags
-
-            val baseArgs = stripFlags(Set("--in", "--out"), args)
-            val configBytes = (baseArgs.mkString(" ") + forkArgs.mkString(" ")).getBytes("UTF-8")
-            val configHash = sha1(configBytes)
-
-            // compute per-file hashes for all input files (including assets)
-            val fileHashes: Map[String, String] = allInputFiles.map { p =>
-              val rel = p.relativeTo(inDir).toString()
-              val content = os.read.bytes(p)
-              val h = sha1(content ++ configHash.getBytes("UTF-8"))
-              rel -> h
-            }.toMap
-            val tScanEnd = System.nanoTime()
-            val inputScanNanos = tScanEnd - tScanStart
-
-            // build transient metadata from in-memory cache
-            memoryCache.toSeq.flatMap { case (h, m) =>
-              m.keys.map(rel => rel -> h)
-            }.toMap
-
-            val (unchanged, changed) = fileHashes.partition { case (rel, h) =>
-              memoryCache.get(h).exists(_.contains(rel))
-            }
-
-            // ensure output dir exists
-            if !os.exists(outDir) then os.makeDir.all(outDir)
-            end if
-
-            // restore unchanged files from in-memory cache (timed)
-            unchanged.foreach { case (rel, h) =>
-              val tRestoreStart = System.nanoTime()
-              restoreFromMemCache(h, rel, outDir)
-              restoreNanos += (System.nanoTime() - tRestoreStart)
-            }
-
-            if changed.isEmpty then
-              // nothing to run — outputs restored from in-memory cache
-              boundary.break()
-            end if
-
-            // run mdoc only on changed files: build per-file --in <file> --out <file> pairs and ensure parent dirs exist
-            val filesToProcess = changed.keys.toSeq
-
-            // ensure parent dirs for outputs exist to avoid mdoc errors
-            filesToProcess.foreach { rel =>
-              val outFile = joinPath(outDir, rel)
-              os.makeDir.all(outFile / os.up)
-            }
-
-            // Partition changed files into markdown files that need mdoc processing and other files (assets)
-            val (mdFilesToProcess, otherFilesToProcess) = filesToProcess.partition { rel =>
-              rel.endsWith(".md") || rel.endsWith(".mdoc.md")
-            }
-
-            // Copy changed non-markdown files (assets, images, etc.) directly to the output and cache them
-            otherFilesToProcess.foreach { rel =>
-              val src = joinPath(inDir, rel)
-              val dest = joinPath(outDir, rel)
-              // parent dirs already created above
-              os.copy.over(src, dest)
-              // store copied file into in-memory cache
-              val h = changed(rel)
-              storeToMemCache(h, rel, outDir)
-            }
-
-            val pairArgs = mdFilesToProcess.flatMap { rel =>
-              val inFile = joinPath(inDir, rel).toString
-              val outFile = joinPath(outDir, rel).toString
-              Seq("--in", inFile, "--out", outFile)
-            }
-
-            val runArgsSeq = baseArgs ++ pairArgs
-            if verboseArgsLogging then stdout.println(s"mdoc run args: ${runArgsSeq.mkString(" ")}")
-            end if
-            val runArgs = runArgsSeq.toArray
-
-            try
-              MdocWorkerStats.inc()
-              val tMdocStart = System.nanoTime()
-              val exitCode =
-                processMethod
-                  .invoke(
-                    mainObj,
-                    runArgs,
-                    stdout,
-                    java.nio.file.Path.of(os.pwd.toString())
-                  )
-                  .asInstanceOf[Int]
-              val tMdocEnd = System.nanoTime()
-              mdocInvocationNanos += (tMdocEnd - tMdocStart)
-
-              if exitCode != 0 then throw new RuntimeException(s"mdoc failed with exit code $exitCode")
-              end if
-
-              // store processed outputs into in-memory cache (timed)
-              changed.foreach { case (rel, h) =>
-                val tStoreStart = System.nanoTime()
-                storeToMemCache(h, rel, outDir)
-                storeNanos += (System.nanoTime() - tStoreStart)
-              }
-            catch
-              case e: Throwable =>
-                // fallback to full run if per-file run fails (some mdoc versions don't support per-file)
-                stdout.println(s"mdoc per-file run failed (${e.getMessage}), falling back to full run")
-                val tFallbackStart = System.nanoTime()
-                val exitCode =
-                  try
-                    processMethod
-                      .invoke(
-                        mainObj,
-                        args.toArray,
-                        stdout,
-                        java.nio.file.Path.of(os.pwd.toString())
-                      )
-                      .asInstanceOf[Int]
-                  catch
-                    case ite: java.lang.reflect.InvocationTargetException =>
-                      val cause = Option(ite.getCause).getOrElse(ite)
-                      throw new RuntimeException(
-                        s"mdoc invocation failed: ${cause.getClass.getSimpleName}: ${cause.getMessage}",
-                        cause
-                      )
-                val tFallbackEnd = System.nanoTime()
-                fallbackNanos += (tFallbackEnd - tFallbackStart)
-
-                if exitCode != 0 then throw new RuntimeException(s"mdoc failed with exit code $exitCode")
-                end if
-
-                // re-scan outputs and update in-memory cache for all files (timed)
-                MdocWorkerStats.inc()
-                fileHashes.foreach { case (rel, h) =>
-                  val tStoreStart = System.nanoTime()
-                  storeToMemCache(h, rel, outDir)
-                  storeNanos += (System.nanoTime() - tStoreStart)
-                }
-            end try
-
-            // compute run metrics (local variables)
-            val totalNanos = System.nanoTime() - runStart
-            // (classloaderInitNanos, inputScanNanos, restoreNanos, mdocInvocationNanos,
-            // storeNanos, fallbackNanos) are already local variables updated above
-            // counters: inputFiles.length, changed.size, unchanged.size, filesToProcess.size
-
-            // Pretty-print metrics to stdout for quick diagnostics (controlled by flag)
-            if initPrintMetrics then
-              def nsToMs(n: Long): Double = n.toDouble / 1e6
-              stdout.println("mdoc worker last-run metrics:")
-              stdout.println(f"  totalNanos: $totalNanos ns (${nsToMs(totalNanos)}%.3f ms)")
-              stdout.println(
-                f"  classloaderInitNanos: $classloaderInitNanos ns (${nsToMs(classloaderInitNanos)}%.3f ms)"
-              )
-              stdout.println(f"  inputScanNanos: $inputScanNanos ns (${nsToMs(inputScanNanos)}%.3f ms)")
-              stdout.println(f"  restoreNanos: $restoreNanos ns (${nsToMs(restoreNanos)}%.3f ms)")
-              stdout.println(f"  mdocInvocationNanos: $mdocInvocationNanos ns (${nsToMs(mdocInvocationNanos)}%.3f ms)")
-              stdout.println(f"  storeNanos: $storeNanos ns (${nsToMs(storeNanos)}%.3f ms)")
-              stdout.println(f"  fallbackNanos: $fallbackNanos ns (${nsToMs(fallbackNanos)}%.3f ms)")
-
-              // Print concise counters and small file list if helpful
-              stdout.println(s"  numInputFiles: ${allInputFiles.length}")
-              stdout.println(s"  numChangedFiles: ${changed.size}")
-              stdout.println(s"  numUnchangedFiles: ${unchanged.size}")
-              stdout.println(s"  filesToProcessCount: ${filesToProcess.size}")
-              if filesToProcess.size <= 10 && filesToProcess.nonEmpty then
-                stdout.println("  filesToProcess:")
-                filesToProcess.foreach(f => stdout.println(s"    - $f"))
-              end if
-            end if
-
-          }
-        }
-      }
-    }
-  end MdocWorker
 end MdocModule
