@@ -42,6 +42,14 @@ object SiteTests extends TestSuite:
           os.exists(resultPath / "index.html")
         )
 
+        // there is nothing to document, so scaladoc doesn't run
+        assert(!os.exists(eval.outPath / "laika" / "unidocs" / "unidocSourceFiles.json"))
+        assert(!os.exists(resultPath / "api"))
+
+        val compileClasspath = eval(build.mdocModule.compileClasspath).runtimeChecked match
+          case Right(cp) => cp.value.map(_.path)
+        assert(compileClasspath.distinct == compileClasspath)
+
         val index = os.read(resultPath / "index.html")
         // repoLink isn't set, so there is no icon for it
         assert(!index.contains("github"))
