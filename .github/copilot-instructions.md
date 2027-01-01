@@ -49,6 +49,7 @@ Test fixtures are in `plugin/unit/resources/`:
 - `mdoc_js/` - Scala.js integration tests
 - `unidoc_example/` - API documentation tests
 - `notebook_basic/` - Notebook rendering (hand-written `example.ipynb`, plus a `.ipynb_checkpoints` decoy)
+- `search_basic/` - Full-text search (two pages, one in a subdirectory)
 - `notebook_clash/` - A notebook and a Markdown page with the same name, which must fail the build
 
 ## Working Effectively
