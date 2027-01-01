@@ -56,8 +56,12 @@ object plugin extends ScalaModule with PublishModule with ScalafixModule:
     override def moduleDeps: Seq[JavaModule] = Seq(plugin)
     def mvnDeps = Seq(
       mvn"com.lihaoyi::mill-testkit::${millVersion}",
-      mvn"com.lihaoyi::upickle::4.4.3"
+      mvn"com.lihaoyi::upickle::4.4.3",
+      mvn"org.seleniumhq.selenium:selenium-chrome-driver:4.55.0",
+      mvn"org.seleniumhq.selenium:selenium-support:4.55.0"
     )
+    // Selenium reports usage statistics unless told not to
+    override def forkEnv = Task(super.forkEnv() ++ Map("SE_AVOID_STATS" -> "true"))
   end unit
 end plugin
 

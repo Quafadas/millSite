@@ -58,7 +58,8 @@ Test fixtures are in `plugin/unit/resources/`:
 1. Run tests after each change: `mill plugin.unit`
 2. Run formatter after changes: `scalafmt`
 3. The plugin uses Mill's module system - traits extend `ScalaModule`
-4. Live reload is handled via `sjsls` (Scala.js Live Server)
+4. `browser.test.scala` searches a generated site in headless Chrome, so Chrome has to be installed. Selenium downloads the matching driver
+5. Live reload is handled via `sjsls` (Scala.js Live Server)
 
 ## Key Concepts
 
