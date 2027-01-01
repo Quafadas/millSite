@@ -11,6 +11,7 @@
   *   - Configurable Helium theme with top navigation bar
   *   - Optional API documentation integration via [[UnidocModule]]
   *   - Jupyter notebooks (`.ipynb`) rendered as pages, from their stored outputs
+  *   - Full-text search in the navigation bar, via Protosearch
   *   - Server-Sent Events (SSE) based live reload support
   *
   * ==Usage==
@@ -58,7 +59,8 @@ import mill.api.*
 import mill.api.BuildCtx
 import mill.api.Task.Simple
 import mill.scalalib.*
-import laika.io.model.RenderedTreeRoot
+import pink.cozydev.protosearch.laika.IndexFormat
+import pink.cozydev.protosearch.ui.SearchUI
 
 trait LaikaModule extends Module:
 
@@ -143,6 +145,17 @@ trait LaikaModule extends Module:
     *   the notebook rendering options
     */
   def notebookOptions: Simple[NotebookOptions] = Task(NotebookOptions())
+
+  /** Whether to add full-text search to the site, using [[https://github.com/cozydev-pink/protosearch Protosearch]].
+    *
+    * When `true`, a search box is added to the navigation bar and an index of the pages is written to
+    * `search/searchIndex.idx`. Searching happens in the browser, so no server is needed. Pages rendered by Laika are
+    * indexed; the API documentation under `/api/` is not. Defaults to `true`.
+    *
+    * @return
+    *   true to add search
+    */
+  def enableSearch: Simple[Boolean] = Task(true)
 
   /** Configuration values to inject into Laika templates.
     *
@@ -243,9 +256,10 @@ trait LaikaModule extends Module:
     *
     * This is the main entry point for site generation. It:
     *   1. Builds the Helium theme configuration
-    *   2. Creates a Laika transformer with GitHub Flavored Markdown and syntax highlighting
+    *   2. Creates a Laika parser with GitHub Flavored Markdown and syntax highlighting
     *   3. Injects configuration values for template substitution
-    *   4. Transforms all Markdown files from [[stageSite]] to HTML
+    *   4. Renders all Markdown files from [[stageSite]] to HTML
+    *   5. If [[enableSearch]] is true, writes the search index from the same parsed documents
     *
     * The transformation runs using Cats Effect IO for parallel processing.
     *
@@ -256,29 +270,39 @@ trait LaikaModule extends Module:
     Task {
       BuildCtx.withFilesystemCheckerDisabled {
 
-        val heliumB = helium().build
+        val searchEnabled = enableSearch()
+        val theme =
+          if searchEnabled then
+            SearchUI
+              .searchNavBar(helium())
+              .site
+              .inlineCSS(LaikaModule.searchCss)
+              .build
+              .extendWith(SearchUI.helium)
+          else helium().build
 
-        val transformer = Transformer
-          .from(Markdown)
-          .to(HTML)
-
-        val transformerWithValues =
-          configValues()
-            .foldLeft(transformer)((t, kv) => t.withConfigValue(kv._1, kv._2))
-
-        val built = transformerWithValues
+        val parserBuilder = configValues()
+          .foldLeft(MarkupParser.of(Markdown))((p, kv) => p.withConfigValue(kv._1, kv._2))
           .using(Markdown.GitHubFlavor, SyntaxHighlighting, NotebookDirectives)
           .withRawContent
-          .parallel[IO]
-          .withTheme(heliumB)
-          .build
+        val parser = parserBuilder.parallel[IO].withTheme(theme).build
 
-        val res: IO[RenderedTreeRoot[IO]] = built.use { t =>
-          t.fromDirectory(stageSite().path.toString())
-            .toDirectory(Task.dest.toString())
-            .transform
-        }
-        res.unsafeRunSync()
+        // Without the parser's config, the renderer silently drops raw HTML.
+        val htmlRenderer = Renderer.of(HTML).withConfig(parserBuilder.config).parallel[IO].withTheme(theme).build
+        val indexRenderer = Renderer.of(IndexFormat.default).parallel[IO].build
+
+        // Parse once, then render the same tree as HTML and, if enabled, as a search index.
+        (parser, htmlRenderer, indexRenderer).tupled
+          .use { (parser, html, index) =>
+            for
+              tree <- parser.fromDirectory(stageSite().path.toString()).parse
+              _ <- html.from(tree).toDirectory(Task.dest.toString()).render
+              _ <- IO.whenA(searchEnabled) {
+                index.from(tree).toFile(SearchUI.indexPath(Task.dest.toString())).render
+              }
+            yield ()
+          }
+          .unsafeRunSync()
 
         // if(includeApi()) {
         //   val apiSite = unidocs.unidocSite()
@@ -290,6 +314,13 @@ trait LaikaModule extends Module:
         PathRef(Task.dest)
       }
     }
+end LaikaModule
+
+object LaikaModule:
+  /** Helium pins every `header` element to the top of the page, and Protosearch uses `header` for result titles. Put
+    * them back in their results. See https://github.com/cozydev-pink/protosearch/issues/372
+    */
+  private val searchCss = ".ps-result header { position: static; }"
 end LaikaModule
 
 /** Laika directives used by pages converted from notebooks.

@@ -43,6 +43,7 @@ object plugin extends ScalaModule with PublishModule with ScalafixModule:
     super.mvnDeps() ++
       Seq(
         mvn"com.lihaoyi::mill-libs:$millVersion",
+        mvn"pink.cozydev::protosearch-laika:0.0.1",
         mvn"org.typelevel::laika-io:1.3.2",
         mvn"io.github.quafadas::sjsls:0.14.23"
       )

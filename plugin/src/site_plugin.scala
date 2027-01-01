@@ -177,6 +177,15 @@ trait SiteModule extends Module:
     */
   def notebookOptions: Simple[NotebookOptions] = Task(NotebookOptions())
 
+  /** Whether to add full-text search of the docs to the site. Defaults to `true`.
+    *
+    * @return
+    *   true to add search
+    * @see
+    *   [[LaikaModule.enableSearch]]
+    */
+  def enableSearch: Simple[Boolean] = Task(true)
+
   /** ES module import mappings for Scala.js.
     *
     * Configures how ES module imports are resolved when using Scala.js code blocks. Useful for mapping Scala.js facade
@@ -227,6 +236,7 @@ trait SiteModule extends Module:
     *   - Uses [[repoLink]] for GitHub navigation icon
     *   - Applies [[latestVersion]] for template substitution
     *   - Renders notebooks according to [[renderNotebooks]] and [[notebookOptions]]
+    *   - Adds search according to [[enableSearch]]
     */
   val laika = new LaikaModule:
     override val unidocs = new UnidocModule:
@@ -254,6 +264,8 @@ trait SiteModule extends Module:
     override def renderNotebooks: Simple[Boolean] = SiteModule.this.renderNotebooks()
 
     override def notebookOptions: Simple[NotebookOptions] = SiteModule.this.notebookOptions()
+
+    override def enableSearch: Simple[Boolean] = SiteModule.this.enableSearch()
 
   /** Generates the complete documentation site.
     *
