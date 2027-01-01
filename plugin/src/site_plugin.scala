@@ -12,8 +12,6 @@ import mill.scalalib.*
 import mill.util.VcsVersion
 import os.Path
 
-implicit val ec: scala.concurrent.ExecutionContext = scala.concurrent.ExecutionContext.global
-
 /** The main Mill module trait for generating documentation sites.
   *
   * `SiteModule` is the primary entry point for building documentation sites. It orchestrates [[MdocModule]],
@@ -118,19 +116,19 @@ trait SiteModule extends Module:
     VcsVersion.vcsState().lastTag.getOrElse("0.0.0").stripPrefix("v")
   }
 
-  /** Resource directories to include in the generated site.
+  /** Resource directories available to the code examples.
     *
-    * Files in these directories are copied to the site output. Defaults to a `resources/` subdirectory under the
-    * module.
+    * They are on the classpath when the examples run, but aren't copied to the site. To publish a file, put it in the
+    * docs. Defaults to a `resources/` subdirectory under the module.
     *
     * @return
     *   sequence of resource directory sources
     */
   def resources = Task.Sources(super.moduleDir / "resources")
 
-  /** JVM arguments passed to forked processes.
+  /** System properties to set while Mdoc runs, as `-Dkey=value` arguments.
     *
-    * Override to add memory settings, system properties, or other JVM flags for Mdoc or other forked tool execution.
+    * Other JVM flags, such as memory settings, are ignored, as Mdoc runs inside Mill.
     *
     * @return
     *   sequence of JVM arguments
