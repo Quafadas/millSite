@@ -12,10 +12,10 @@ Aims to provide
 Quickstart `build.mill` to publish a website for a module `foo`:
 
 ```scala
-//| mill-version: 1.3.1
+//| mill-version: 1.4.2
 //| mill-jvm-version: 21
 //| mvnDeps:
-//| - io.github.quafadas:millSite_mill1_3.9:@VERSION@
+//| - io.github.quafadas::millSite::@VERSION@
 
 import mill.*
 import mill.scalalib.*

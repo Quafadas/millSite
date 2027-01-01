@@ -8,7 +8,7 @@ root=$PWD
 # The first Scala code block of a page
 snippet() { awk '/^```scala$/ { on = 1; next } on && /^```$/ { exit } on' "$1"; }
 # Replaces the plugin's version, but not its artifact name, so that a wrong name fails the build
-with_version() { sed -E "s/(millSite_[^:]+:).*/\1$1/"; }
+with_version() { sed -E "s/(:millSite::).*/\1$1/"; }
 
 if ! diff <(snippet README.md | with_version X) <(snippet site/docs/index.md | with_version X); then
   echo "The quickstarts in README.md and site/docs/index.md differ" >&2

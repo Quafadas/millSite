@@ -1,8 +1,8 @@
-//| mill-version: 1.3.1
+//| mill-version: 1.4.2
 //| mill-jvm-version: 21
 //| mvnDeps:
-//| - io.github.quafadas:millSite_mill1_3.8:0.0.56
-//| - com.goyeau::mill-scalafix::0.6.0
+//| - io.github.quafadas:millSite_mill1_3.9:0.0.59
+//| - com.goyeau::mill-scalafix::0.6.2
 
 import mill.util.BuildInfo.{millVersion, millBinPlatform}
 import mill.util.VcsVersion
@@ -34,9 +34,6 @@ object plugin extends ScalaModule with PublishModule with ScalafixModule:
 
   def scalaVersion = "3.9.0"
 
-  def scalaArtefactVersion: Task[String] =
-    scalaVersion.map(_.split("\\.").take(2).mkString("."))
-
   override def artifactName = "millSite"
 
   def mvnDeps = Task {
@@ -48,8 +45,6 @@ object plugin extends ScalaModule with PublishModule with ScalafixModule:
         mvn"io.github.quafadas::sjsls:0.14.23"
       )
   }
-
-  def artifactSuffix = s"${platformSuffix()}_${scalaArtefactVersion()}"
 
   def publishVersion = VcsVersion.vcsState().format()
   // def publishVersion = "DONTUSEME"
@@ -71,7 +66,7 @@ object plugin extends ScalaModule with PublishModule with ScalafixModule:
     override def moduleDeps: Seq[JavaModule] = Seq(plugin)
     def mvnDeps = Seq(
       mvn"com.lihaoyi::mill-testkit::${millVersion}",
-      mvn"com.lihaoyi::upickle::4.1.0"
+      mvn"com.lihaoyi::upickle::4.4.3"
     )
   end unit
 end plugin
