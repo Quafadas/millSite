@@ -75,15 +75,14 @@ trait MdocModule extends ScalaModule:
   /** Compile classpath including all transitive publish module dependencies.
     *
     * Extends the default compile classpath to include classpaths from all modules found by [[findAllTransitiveDeps]],
-    * ensuring mdoc can compile code examples that reference any library code.
+    * ensuring mdoc can compile code examples that reference any library code. Unlike the default, that includes the
+    * compile-only dependencies of those modules.
     *
     * @return
     *   combined classpath from this module and all transitive dependencies
     */
   override def compileClasspath = Task {
-    Task.traverse(findAllTransitiveDeps.toSeq)(_.compileClasspath)().flatten
-      ++ super.compileClasspath()
-
+    (Task.traverse(findAllTransitiveDeps.toSeq)(_.compileClasspath)().flatten ++ super.compileClasspath()).distinct
   }
 
   /** The version of Mdoc to use for documentation processing.
@@ -215,7 +214,7 @@ trait MdocModule extends ScalaModule:
       "--in",
       docDir().path.toString()
     )
-      ++ Seq("--classpath", toArgument(runCp ++ cp))
+      ++ Seq("--classpath", toArgument((runCp ++ cp).distinct))
       ++ importMap.fold(Seq.empty[String])(i => Seq("--import-map-path", i))
       ++ (if scalaCOpts.nonEmpty then Seq("--scalac-options", scalaCOpts.mkString(" ")) else Seq.empty[String])
       ++ siteVars

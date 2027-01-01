@@ -251,15 +251,13 @@ trait SiteModule extends Module:
       override def moduleDeps: Seq[JavaModule] = laikaUnidocDeps
       override def unidocDocumentTitle = unidocTitle()
 
-      // Default to temporary directories to avoid triggering full scaladoc/unidoc
-      // unless a user has explicitly provided modules to document via `moduleDeps`.
-      override def unidocLocal: Simple[PathRef] = Task {
-        if moduleDeps.nonEmpty then super.unidocLocal() else PathRef(os.temp.dir())
-      }
+      // Don't run scaladoc when there is nothing to document. The condition has to be outside the tasks, as a task runs
+      // everything it mentions, even in a branch that isn't taken.
+      override def unidocLocal: Simple[PathRef] =
+        if moduleDeps.nonEmpty then super.unidocLocal else Task(PathRef(Task.dest))
 
-      override def unidocSite: Simple[PathRef] = Task {
-        if moduleDeps.nonEmpty then super.unidocSite() else PathRef(os.temp.dir())
-      }
+      override def unidocSite: Simple[PathRef] =
+        if moduleDeps.nonEmpty then super.unidocSite else Task(PathRef(Task.dest))
 
     override def inputDir: Simple[PathRef] = mdocModule.mdoc2()
     override def laikaUnidocDeps: Seq[JavaModule] = unidocDeps
