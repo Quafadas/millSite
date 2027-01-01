@@ -20,6 +20,7 @@ This plugin combines several documentation tools into a cohesive workflow:
 | `plugin/src/laika_plugin.scala` | `LaikaModule` - converts markdown to HTML using Laika |
 | `plugin/src/notebook.scala` | `NotebookConverter` - converts Jupyter notebooks (`.ipynb`) to Markdown pages during `stageSite` |
 | `plugin/src/site_jsplugin.scala` | `SiteJSModule` - Scala.js integration for interactive examples |
+| `plugin/src/api_search.scala` | `ApiSearch` - indexes Scaladoc's definitions for the site's search. Its browser part is `plugin/resources/.../api-search.js` |
 | `plugin/src/versions.scala` | Dependency version constants |
 | `plugin/src/classpath.help.scala` | Classpath resolution helpers |
 

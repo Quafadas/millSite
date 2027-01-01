@@ -240,6 +240,15 @@ trait SiteModule extends Module:
     */
   def enableSearch: Simple[Boolean] = Task(true)
 
+  /** Whether the site's search also finds definitions in the API docs. Defaults to `true`.
+    *
+    * @return
+    *   true to search the API docs
+    * @see
+    *   [[LaikaModule.enableApiSearch]]
+    */
+  def enableApiSearch: Simple[Boolean] = Task(true)
+
   /** ES module import mappings for Scala.js.
     *
     * Configures how ES module imports are resolved when using Scala.js code blocks. Useful for mapping Scala.js facade
@@ -330,6 +339,8 @@ trait SiteModule extends Module:
     override def notebookOptions: Simple[NotebookOptions] = SiteModule.this.notebookOptions()
 
     override def enableSearch: Simple[Boolean] = SiteModule.this.enableSearch()
+
+    override def enableApiSearch: Simple[Boolean] = SiteModule.this.enableApiSearch()
 
   /** Generates the complete documentation site.
     *

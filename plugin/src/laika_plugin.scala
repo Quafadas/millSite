@@ -150,12 +150,22 @@ trait LaikaModule extends Module:
     *
     * When `true`, a search box is added to the navigation bar and an index of the pages is written to
     * `search/searchIndex.idx`. Searching happens in the browser, so no server is needed. Pages rendered by Laika are
-    * indexed; the API documentation under `/api/` is not. Defaults to `true`.
+    * indexed; for the API documentation under `/api/`, see [[enableApiSearch]]. Defaults to `true`.
     *
     * @return
     *   true to add search
     */
   def enableSearch: Simple[Boolean] = Task(true)
+
+  /** Whether the site's search also finds definitions in the API documentation, by name and signature.
+    *
+    * They are listed below the pages, from a separate index in `search/apiIndex.idx`. Only applies when [[enableSearch]]
+    * is on and there is API documentation. Defaults to `true`.
+    *
+    * @return
+    *   true to search the API documentation
+    */
+  def enableApiSearch: Simple[Boolean] = Task(true)
 
   /** Configuration values to inject into Laika templates.
     *
@@ -226,7 +236,8 @@ trait LaikaModule extends Module:
     * This task:
     *   1. Copies the contents of [[inputDir]] to the destination
     *   2. If [[renderNotebooks]] is true, converts each `.ipynb` to a Markdown page (see [[NotebookConverter]])
-    *   3. If [[includeApi]] is true, copies the generated API documentation to `/api/`
+    *   3. If [[includeApi]] is true, copies the generated API documentation to `/api/`, and indexes it if
+    *      [[enableApiSearch]] is true
     *
     * The staged site is ready for Laika transformation.
     *
@@ -244,6 +255,8 @@ trait LaikaModule extends Module:
       if includeApi() then
         val apiSite = unidocs.unidocSite()
         os.copy(apiSite.path, Task.dest / "api", mergeFolders = true)
+        if enableSearch() && enableApiSearch() then ApiSearch.stage(Task.dest)
+        end if
       else ()
       end if
       PathRef(Task.dest)
@@ -269,11 +282,15 @@ trait LaikaModule extends Module:
       BuildCtx.withFilesystemCheckerDisabled {
 
         val searchEnabled = enableSearch()
+        val site = stageSite().path
         val theme =
           if searchEnabled then
-            SearchUI
-              .searchNavBar(helium())
-              .site
+            val searchBar = SearchUI.searchNavBar(helium())
+            val withApi =
+              if os.exists(site / "search" / ApiSearch.ScriptName) then
+                searchBar.site.internalJS(Root / "search" / ApiSearch.ScriptName).site.inlineCSS(ApiSearch.css)
+              else searchBar
+            withApi.site
               .inlineCSS(LaikaModule.searchCss)
               .build
               .extendWith(SearchUI.helium)
@@ -293,7 +310,7 @@ trait LaikaModule extends Module:
         (parser, htmlRenderer, indexRenderer).tupled
           .use { (parser, html, index) =>
             for
-              tree <- parser.fromDirectory(stageSite().path.toString()).parse
+              tree <- parser.fromDirectory(site.toString()).parse
               _ <- html.from(tree).toDirectory(Task.dest.toString()).render
               _ <- IO.whenA(searchEnabled) {
                 index.from(tree).toFile(SearchUI.indexPath(Task.dest.toString())).render
