@@ -9,6 +9,7 @@ import mill.scalajslib.*
 import mill.scalajslib.api.ESModuleImportMapping
 import mill.scalajslib.api.ModuleKind
 import mill.scalalib.*
+import mill.util.Version
 import upickle.default.*
 
 /** JSON representation of ESM import mappings for Mdoc JS processing.
@@ -130,10 +131,21 @@ trait SiteJSModule extends ScalaJSModule:
     *   - `js-module-kind` - Module format (ESModule by default)
     *   - `import-map-path` - Path to the ESM import map JSON
     *
+    * Fails if [[scalaJSVersion]] is older than the plugin's default version of Mdoc supports.
+    *
     * @return
     *   PathRef to the directory containing `mdoc.properties`
     */
   def mdocJsProperties = Task {
+    // mdoc links with the Scala.js version it was built against. An older one makes it wait forever, so fail instead.
+    val tooOld = moduleDeps.nonEmpty && mdocVersion() == Versions.mdocVersion &&
+      !Version.isAtLeast(scalaJSVersion(), Versions.scalaJsVersion)(using Version.IgnoreQualifierOrdering)
+    if tooOld then
+      Task.fail(
+        s"mdoc ${mdocVersion()} needs Scala.js ${Versions.scalaJsVersion} or later, but scalaJSVersion is ${scalaJSVersion()}"
+      )
+    end if
+
     val mdocPropsFile = Task.dest / "mdoc.properties"
 
     val paths = linkerLibs()
