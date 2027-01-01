@@ -32,6 +32,9 @@ object LaikaTests extends TestSuite:
         // No deps so don't include API
         val Right(includeapi) = eval(build.includeApi).runtimeChecked
         assert(!includeapi.value)
+        // baseUrl isn't set, so Laika isn't given one
+        val Right(config) = eval(build.configValues).runtimeChecked
+        assert(config.value == Seq("version.latest" -> "0.0.0"))
         assert(
           os.exists(result.value.path / "index.html")
         )

@@ -8,7 +8,7 @@ See the <a href="example_notebook.html">example notebook</a> for what a rendered
 
 ## How it works
 
-While staging the site, each `foo.ipynb` is converted to `foo.md`, with any images written to `foo_files/`. Laika then renders it with the rest of the site, so it ends up at `foo.html`.
+While staging the site, each `foo.ipynb` is converted to `foo.md`, with any images written to `foo_files/`. If the name has spaces or special characters, they are replaced in the folder's name and a short hash is added. Laika then renders it with the rest of the site, so it ends up at `foo.html`.
 
 - The page title is the notebook's first `# ` heading. If the notebook doesn't open with one, the file name is used instead.
 - `.ipynb_checkpoints` directories are ignored.

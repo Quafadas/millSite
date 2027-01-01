@@ -237,6 +237,21 @@ object NotebookConverterTests extends TestSuite:
       assert(e.getMessage.startsWith("broken.ipynb: "))
     }
 
+    test("notebooks whose names only differ in special characters keep their own images") {
+      val dir = os.temp.dir()
+      def image(content: String) =
+        displayData("image/png" -> java.util.Base64.getEncoder.encodeToString(content.getBytes))
+      os.write(dir / "a b.ipynb", ujson.write(notebook(codeCell("plot()", image("first")))))
+      os.write(dir / "a_b.ipynb", ujson.write(notebook(codeCell("plot()", image("second")))))
+      NotebookConverter.convertTree(dir, NotebookOptions())
+
+      def shown(page: String) =
+        val path = """!\[\]\(([^)]+)\)""".r.findFirstMatchIn(os.read(dir / page)).get.group(1)
+        os.read(dir / os.SubPath(path))
+      assert(shown("a b.md") == "first")
+      assert(shown("a_b.md") == "second")
+    }
+
     test("pages without charts load no libraries") {
       val md = convert(notebook(codeCell("1 + 1", stdout("2\n")))).markdown
       assert(!md.contains("<script"))

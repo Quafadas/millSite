@@ -272,7 +272,10 @@ object NotebookConverter:
   end convertTree
 
   private class Context(val baseName: String, val opts: NotebookOptions, val language: String):
-    val assetDir: String = s"${baseName.replaceAll("[^A-Za-z0-9._-]", "_")}_files"
+    /** Names that had to be changed get a hash, as `a b.ipynb` and `a_b.ipynb` would otherwise share a folder. */
+    val assetDir: String =
+      val safeName = baseName.replaceAll("[^A-Za-z0-9._-]", "_")
+      if safeName == baseName then s"${baseName}_files" else f"${safeName}_${baseName.hashCode}%08x_files"
     val assets = scala.collection.mutable.ArrayBuffer.empty[(os.SubPath, Array[Byte])]
     val skipped = scala.collection.mutable.SortedSet.empty[String]
     val libraries = scala.collection.mutable.Set.empty[Library]
