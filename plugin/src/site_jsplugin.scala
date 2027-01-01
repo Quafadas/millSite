@@ -32,8 +32,16 @@ case class EsmMap(imports: Map[String, String]) derives ReadWriter
   * ==Usage==
   * Override `jsSiteModule` in your [[MdocModule]] to enable Scala.js support:
   *
-  * {{{n object docs extends MdocModule { override val jsSiteModule = new SiteJSModule { override def scalaVersion =
-  * "3.3.1" override def scalaJSVersion = "1.16.0" override def moduleDeps = Seq(myJsLibrary) } } }}}
+  * {{{
+  * object docs extends MdocModule {
+  *   override def scalaVersion = "3.9.0"
+  *   override val jsSiteModule = new SiteJSModule {
+  *     override def scalaVersion = "3.9.0"
+  *     override def scalaJSVersion = "1.23.0"
+  *     override def moduleDeps = Seq(myJsLibrary)
+  *   }
+  * }
+  * }}}
   *
   * @see
   *   [[MdocModule]] for the parent documentation module
@@ -59,7 +67,6 @@ trait SiteJSModule extends ScalaJSModule:
     *   the scalajs-dom version string
     */
   def domVersion: Task[String] = Task(Versions.domVersion)
-  // def scalaJsCompilerVersion = "2.13.14"
 
   /** Generates a JSON import map file for Mdoc Scala.js processing.
     *
@@ -90,35 +97,8 @@ trait SiteJSModule extends ScalaJSModule:
   override def mvnDeps = Task {
     super.mvnDeps() ++ Seq(
       mvn"org.scala-js::scalajs-dom::${domVersion()}"
-      // mvn"org.scala-js:scalajs-library_2.13:${scalaJSVersion()}" shoudl be covered by mandatory ivyDeps
     ) ++ super.mandatoryMvnDeps()
   }
-
-  // // /** Does this do anything?
-  // //   */
-
-  // // override def esFeatures: T[ESFeatures] =
-  // //   ESFeatures.Defaults.copy(esVersion = ESVersion.ES2021)
-
-  /** The classpath for Scala.js compilation as a path-separator-joined string.
-    *
-    * Used by Mdoc to locate Scala.js libraries when compiling JS code blocks.
-    *
-    * @return
-    *   classpath string suitable for command-line arguments
-    */
-  def jsclasspath = Task {
-    toArgument(runClasspath().map(_.path))
-  }
-
-  /** The classpath for the Scala.js linker.
-    *
-    * Contains the scalajs-linker and mdoc-js-worker JARs needed to link compiled Scala.js code into JavaScript.
-    *
-    * @return
-    *   sequence of paths to linker libraries
-    */
-  def jsLinkerClassPath = Task(linkerLibs().map(_.path))
 
   /** Generates the `mdoc.properties` file for Scala.js configuration.
     *
@@ -144,7 +124,6 @@ trait SiteJSModule extends ScalaJSModule:
       "js-classpath" -> toArgument(runClasspath().map(_.path)),
       "js-module-kind" -> moduleKind().toString(),
       "import-map-path" -> mdocJsImportMap().path.toIO.getAbsolutePath
-      // "js-out-prefix" -> "_assets/js"
     )
     os.write(
       mdocPropsFile,
@@ -179,7 +158,7 @@ trait SiteJSModule extends ScalaJSModule:
           mvn"org.scala-js:scalajs-linker_2.13:$sjs",
           mvn"org.scalameta:mdoc-js-worker_3:${mdocVersion()}"
         )
-      case _ => ???
+      case other => Task.fail(s"Scala.js examples need Scala 3, but the Scala version is $other")
     end match
   }
 
@@ -191,29 +170,4 @@ trait SiteJSModule extends ScalaJSModule:
   def linkerLibs = Task {
     defaultResolver().classpath(linkerDependency())
   }
-
-  /** Maven dependency for the Mdoc Scala.js worker.
-    *
-    * The worker handles JavaScript code block compilation within Mdoc.
-    *
-    * @return
-    *   sequence containing the mdoc-js-worker dependency
-    */
-  def mdocJSDependency = Task {
-    val mdocV = mdocVersion()
-    artifactScalaVersion() match
-      case "3"   => Seq(mvn"org.scalameta:mdoc-js-worker_3:$mdocV")
-      case _ => ???
-  }
-
-  /** Scala compiler plugins required for Scala.js compilation.
-    *
-    * Adds the scalajs-compiler plugin to enable Scala.js output.
-    *
-    * @return
-    *   sequence of compiler plugin dependencies
-    */
-  override def scalacPluginMvnDeps = super.scalacPluginMvnDeps() ++ Seq(
-    mvn"org.scala-js:scalajs-compiler_2.13.18:${scalaJSVersion()}"
-  )
 end SiteJSModule

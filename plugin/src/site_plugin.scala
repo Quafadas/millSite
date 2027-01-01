@@ -31,8 +31,13 @@ import os.Path
   * ==Usage==
   * Mix this trait into your Mill build:
   *
-  * {{{n object site extends SiteModule { override def scalaVersion = "3.3.1" override def unidocDeps = Seq(myLibrary)
-  * override def repoLink = Task("https://github.com/you/repo") } }}}
+  * {{{
+  * object site extends SiteModule {
+  *   override def scalaVersion = "3.9.0"
+  *   override def unidocDeps = Seq(myLibrary)
+  *   override def repoLink = Task("https://github.com/you/repo")
+  * }
+  * }}}
   *
   * ==Commands==
   *   - `mill site.siteGen` - Generate the complete site
@@ -338,12 +343,6 @@ trait SiteModule extends Module:
     "info"
   }
 
-  // def assets = Task {
-  //   println("site assets")
-  //   os.copy.over(laika.assets().path, Task.dest)
-  //   PathRef(Task.dest)
-  // }
-
   /** Creates the live server configuration.
     *
     * Configures [[io.github.quafadas.sjsls.LiveServerConfig]] with:
@@ -362,7 +361,6 @@ trait SiteModule extends Module:
     BuildCtx.withFilesystemCheckerDisabled {
       LiveServerConfig(
         baseDir = None, // typically this would be a build tool here
-        // outDir = Some(assets().path.toString()),
         port =
           com.comcast.ip4s.Port.fromInt(port_).getOrElse(throw new IllegalArgumentException(s"invalid port: ${port_}")),
         logLevel = logLevel(),

@@ -7,20 +7,11 @@
 import mill.util.BuildInfo.{millVersion, millBinPlatform}
 import mill.util.VcsVersion
 
-import mill.{PathRef, T}
 import mill.*
+import mill.api.Task.Simple
 import mill.scalalib.*
 import mill.scalalib.publish.*
 
-import mill.api.Result
-
-import mill.util.Jvm.createJar
-import mill.api.Task.Simple
-import java.nio.file.Path
-import com.sun.net.httpserver.SimpleFileServer
-import com.sun.net.httpserver.SimpleFileServer.OutputLevel
-import java.net.InetSocketAddress
-import mill.util.VcsVersion
 import com.goyeau.mill.scalafix.ScalafixModule
 
 // mill mill.bsp.BSP/install
@@ -47,7 +38,6 @@ object plugin extends ScalaModule with PublishModule with ScalafixModule:
   }
 
   def publishVersion = VcsVersion.vcsState().format()
-  // def publishVersion = "DONTUSEME"
 
   override def pomSettings = Task {
     PomSettings(
@@ -82,15 +72,5 @@ object site extends io.github.quafadas.millSite.SiteModule:
   override def repoLink: Simple[String] = "https://github.com/Quafadas/millSite"
 
   def unidocDeps: Seq[JavaModule] = Seq(plugin)
-
-  // override def scalaDocOptions = Task {
-
-  //   super.scalaDocOptions() ++ Seq(
-  //     // "-project-version",
-  //     // TODO: Bring back
-  //     // latestVersion(),
-  //     s"-social-links:github::${plugin.pomSettings().url}"
-  //   )
-  // }
 
 end site

@@ -28,7 +28,6 @@ object LaikaTests extends TestSuite:
 
       UnitTester(build, resourceFolder / "laika_basic").scoped { eval =>
         val Right(result) = eval(build.generateSite).runtimeChecked
-        println(result)
         // No deps so don't include API
         val Right(includeapi) = eval(build.includeApi).runtimeChecked
         assert(!includeapi.value)
