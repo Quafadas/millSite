@@ -20,7 +20,6 @@ This plugin combines several documentation tools into a cohesive workflow:
 | `plugin/src/notebook.scala` | `NotebookConverter` - converts Jupyter notebooks (`.ipynb`) to Markdown pages during `stageSite` |
 | `plugin/src/site_jsplugin.scala` | `SiteJsModule` - Scala.js integration for interactive examples |
 | `plugin/src/versions.scala` | Dependency version constants |
-| `plugin/src/quickchange.scala` | File watching utilities for live-reload |
 | `plugin/src/classpath.help.scala` | Classpath resolution helpers |
 
 Use the `scalex` skill to find out about internal methods and classes in these files.
