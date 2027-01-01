@@ -29,7 +29,6 @@ object foo extends ScalaModule {
 object site extends SiteModule {
   override def scalaVersion = "3.9.0"
   override def unidocDeps = Seq(foo)
-  override def unidocTitle = Task("Foo API")
   override def repoLink = Task("https://github.com/you/foo")
 }
 ```

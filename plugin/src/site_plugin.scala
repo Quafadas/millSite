@@ -84,12 +84,54 @@ trait SiteModule extends Module:
 
   /** Title for the generated API documentation.
     *
-    * Displayed in the Scaladoc header and navigation.
+    * Displayed in the Scaladoc header and navigation. Defaults to the name your library is published under, which is the
+    * `artifactName` of the module in [[unidocDeps]]. Modules that aren't published are ignored, unless none are. With
+    * several modules, it's the name of the repository in [[repoLink]], or of the first module if that isn't set.
     *
     * @return
     *   the API documentation title
     */
-  def unidocTitle = Task("Unidoc Title Here")
+  def unidocTitle: Simple[String] = Task {
+    val names = Task.traverse(titleModules)(_.artifactName)()
+    val repoName = repoLink().stripSuffix("/").stripSuffix(".git").split('/').lastOption.filter(_.nonEmpty)
+    (if names.sizeIs > 1 then repoName else None).orElse(names.headOption).getOrElse("API")
+  }
+
+  private def titleModules: Seq[JavaModule] =
+    val published = unidocDeps.filter(_.isInstanceOf[PublishModule])
+    if published.nonEmpty then published else unidocDeps
+  end titleModules
+
+  /** Version shown in the API documentation, next to the title.
+    *
+    * Defaults to [[latestVersion]], or nothing if there is no release yet.
+    *
+    * @return
+    *   the version, or `None` to leave it out
+    */
+  def unidocVersion: Simple[Option[String]] = Task(Some(latestVersion()).filter(_ != "0.0.0"))
+
+  /** Where the API documentation links to for the source code, or `None` to leave the links out.
+    *
+    * The path of each file, relative to the root of the build, and the line number are added to the end, as in
+    * `https://github.com/you/foo/blob/main/foo/src/Foo.scala#L3`. Defaults to the default branch of [[repoLink]] if
+    * that's on GitHub, and to `None` otherwise.
+    *
+    * @return
+    *   the start of the URL of each source file
+    */
+  def unidocSourceUrl: Simple[Option[String]] = Task {
+    Option.when(repoLink().startsWith("https://github.com/"))(
+      s"${repoLink().stripSuffix("/").stripSuffix(".git")}/blob/HEAD"
+    )
+  }
+
+  /** Extra options for Scaladoc, such as `-private` or `-skip-by-regex:internal`.
+    *
+    * @return
+    *   sequence of Scaladoc options
+    */
+  def unidocOptions: Simple[Seq[String]] = Task(Seq.empty[String])
 
   /** URL to the project's source repository.
     *
@@ -98,7 +140,7 @@ trait SiteModule extends Module:
     * @return
     *   the repository URL string
     */
-  def repoLink = Task("")
+  def repoLink: Simple[String] = Task("")
 
   /** The URL the site is published at, such as `https://you.github.io/foo`. Empty by default, which leaves it unset.
     *
@@ -254,7 +296,17 @@ trait SiteModule extends Module:
     override val unidocs = new UnidocModule:
       override def scalaVersion: Simple[String] = SiteModule.this.scalaVersion
       override def moduleDeps: Seq[JavaModule] = laikaUnidocDeps
-      override def unidocDocumentTitle = unidocTitle()
+      override def unidocDocumentTitle: Simple[String] = unidocTitle()
+      override def unidocVersion: Simple[Option[String]] = SiteModule.this.unidocVersion()
+      // Not using Mill's unidocSourceUrl, as its links contain the folder Scaladoc runs in instead of starting at the
+      // root of the build.
+      override def unidocOptions: Simple[Seq[String]] = Task {
+        val sourceLinks = SiteModule.this.unidocSourceUrl().toSeq.flatMap { url =>
+          // the path starts with a slash
+          Seq("-source-links", s"${url.stripSuffix("/")}€{FILE_PATH_EXT}#L€{FILE_LINE}")
+        }
+        sourceLinks ++ SiteModule.this.unidocOptions()
+      }
 
       // Don't run scaladoc when there is nothing to document. The condition has to be outside the tasks, as a task runs
       // everything it mentions, even in a branch that isn't taken.
