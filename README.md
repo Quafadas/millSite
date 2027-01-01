@@ -13,10 +13,10 @@ Aims to provide a convienient way to publish library documentation for a scala3 
 In `build.mill`:
 
 ```scala
-//| mill-version: 1.3.1
+//| mill-version: 1.4.2
 //| mill-jvm-version: 21
 //| mvnDeps:
-//| - io.github.quafadas:millSite_mill1_3.9:0.0.59
+//| - io.github.quafadas::millSite::0.0.60
 
 import mill.*
 import mill.scalalib.*

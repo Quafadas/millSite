@@ -14,14 +14,12 @@ object MdocJsTests extends TestSuite:
   def tests: Tests = Tests {
     test("mdoc basic processes mdoc") {
 
-      inline val scalaJsVersionS = "1.22.0"
-
       object build extends TestRootModule:
         val jvm = new MdocModule:
           override def scalaVersion: Simple[String] = Task(Config.scalaVersion)
           override val jsSiteModule = new SiteJSModule:
             override def scalaVersion: Simple[String] = Task(Config.scalaVersion)
-            override def scalaJSVersion: Simple[String] = Task(scalaJsVersionS)
+            override def scalaJSVersion: Simple[String] = Task(Versions.scalaJsVersion)
             override def scalaJSImportMap: Simple[Seq[ESModuleImportMapping]] = Seq(
               ESModuleImportMapping.Prefix("BarJsPackage", "bar_js_package.js")
             )
@@ -29,7 +27,7 @@ object MdocJsTests extends TestSuite:
 
         val js = new ScalaJSModule:
           override def scalaVersion: Simple[String] = Task(Config.scalaVersion)
-          override def scalaJSVersion: Simple[String] = Task(scalaJsVersionS)
+          override def scalaJSVersion: Simple[String] = Task(Versions.scalaJsVersion)
 
         lazy val millDiscover = Discover[this.type]
       end build

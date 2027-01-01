@@ -157,7 +157,7 @@ trait MdocModule extends ScalaModule:
       mvn"org.scala-lang::scala3-compiler:${scalaVersion()}",
       mvn"org.scala-lang::scala3-library:${scalaVersion()}",
       mvn"org.scala-lang::tasty-core:${scalaVersion()}",
-      mvn"org.scala-lang.modules::scala-xml:2.1.0"
+      mvn"org.scala-lang.modules::scala-xml:2.5.0"
     )
   )
 
