@@ -58,5 +58,27 @@ object MdocJsTests extends TestSuite:
 
       }
     }
+
+    test("a Scala.js version that is too old for mdoc fails the build, rather than hanging it") {
+      object build extends TestRootModule:
+        val jvm = new MdocModule:
+          override def scalaVersion: Simple[String] = Task(Config.scalaVersion)
+          override val jsSiteModule = new SiteJSModule:
+            override def scalaVersion: Simple[String] = Task(Config.scalaVersion)
+            override def scalaJSVersion: Simple[String] = Task("1.22.0")
+            override def moduleDeps = Seq(js)
+
+        val js = new ScalaJSModule:
+          override def scalaVersion: Simple[String] = Task(Config.scalaVersion)
+          override def scalaJSVersion: Simple[String] = Task("1.22.0")
+
+        lazy val millDiscover = Discover[this.type]
+      end build
+
+      UnitTester(build, os.Path(sys.env("MILL_TEST_RESOURCE_DIR")) / "mdoc_js").scoped { eval =>
+        val Left(failure) = eval(build.jvm.mdoc2).runtimeChecked
+        assert(failure.toString.contains("or later, but scalaJSVersion is 1.22.0"))
+      }
+    }
   }
 end MdocJsTests
