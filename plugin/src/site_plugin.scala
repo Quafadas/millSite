@@ -97,6 +97,15 @@ trait SiteModule extends Module:
     */
   def repoLink = Task("")
 
+  /** The URL the site is published at, such as `https://you.github.io/foo`. Empty by default, which leaves it unset.
+    *
+    * @return
+    *   the base URL of the site
+    * @see
+    *   [[LaikaModule.baseUrl]]
+    */
+  def baseUrl: Simple[String] = Task("")
+
   /** The latest release version of your library.
     *
     * Defaults to the most recent Git tag (without the 'v' prefix). Used in site templates and available as the
@@ -106,7 +115,7 @@ trait SiteModule extends Module:
     *   the version string
     */
   def latestVersion: Simple[String] = Task {
-    VcsVersion.vcsState().lastTag.getOrElse("0.0.0").replace("v", "")
+    VcsVersion.vcsState().lastTag.getOrElse("0.0.0").stripPrefix("v")
   }
 
   /** Resource directories to include in the generated site.
@@ -258,6 +267,8 @@ trait SiteModule extends Module:
     override def laikaUnidocDeps: Seq[JavaModule] = unidocDeps
 
     override def repoUrl: Simple[String] = repoLink()
+
+    override def baseUrl: Simple[String] = SiteModule.this.baseUrl()
 
     override def latestVersion: Simple[String] = SiteModule.this.latestVersion()
 

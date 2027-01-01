@@ -79,7 +79,7 @@ end plugin
 object site extends io.github.quafadas.millSite.SiteModule:
   override def scalaVersion = plugin.scalaVersion()
   def latestVersion: T[String] = Task {
-    VcsVersion.vcsState().lastTag.getOrElse("0.0.0").replace("v", "")
+    VcsVersion.vcsState().lastTag.getOrElse("0.0.0").stripPrefix("v")
   }
 
   override def unidocTitle = Task("Mill Site API Documentation")

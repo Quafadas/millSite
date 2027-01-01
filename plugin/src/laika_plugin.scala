@@ -99,14 +99,14 @@ trait LaikaModule extends Module:
     */
   def inputDir: Simple[PathRef] = Task.Source(super.moduleDir / "docs")
 
-  /** The base URL for the generated site.
+  /** The URL the site is published at.
     *
-    * Used by Laika for generating absolute URLs. Defaults to the unidoc source URL.
+    * Used by Laika for generating absolute URLs. Empty by default, which leaves it unset.
     *
     * @return
     *   the base URL string for the site
     */
-  def baseUrl: Simple[String] = unidocs.unidocSourceUrl().getOrElse("!!!no path!!!")
+  def baseUrl: Simple[String] = Task("")
 
   /** The URL of the project's source repository.
     *
@@ -161,16 +161,14 @@ trait LaikaModule extends Module:
     *
     * These key-value pairs are available in Laika's substitution references. By default includes:
     *   - `version.latest` - the library version
-    *   - `laika.siteBaseURL` - the base URL for the site
+    *   - `laika.siteBaseURL` - the base URL for the site, if [[baseUrl]] is set
     *
     * @return
     *   sequence of (key, value) pairs for template substitution
     */
   def configValues: Simple[Seq[(String, String)]] = Task {
-    Seq(
-      "version.latest" -> latestVersion(),
-      LaikaKeys.siteBaseURL.toString() -> baseUrl()
-    )
+    Seq("version.latest" -> latestVersion()) ++
+      Option.when(baseUrl().nonEmpty)(LaikaKeys.siteBaseURL.toString() -> baseUrl())
   }
 
   /** Worker task that builds the Helium theme configuration.

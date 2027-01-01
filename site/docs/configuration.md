@@ -21,6 +21,7 @@ Only `scalaVersion` is required.
 | `unidocDeps` | None | The modules to document. They get API docs, and your examples can use them. With none, there are no API docs |
 | `unidocTitle` | `"Unidoc Title Here"` | The title of the API docs |
 | `repoLink` | `""` | Your repository's URL, for the GitHub icon in the top bar. There is no icon when it's empty |
+| `baseUrl` | `""` | The URL your site is published at. It's left unset when it's empty |
 | `latestVersion` | The last git tag, without its `v` | Your library's version |
 | `mdocSiteVariables` | `VERSION`, set to `latestVersion` | Values to use in your pages, see below |
 | `resources` | `site/resources` | Resources available to your examples |
