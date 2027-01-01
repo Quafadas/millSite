@@ -380,14 +380,13 @@ trait SiteModule extends Module:
     *   the server configuration
     */
   class RefreshServer(lcs: LiveServerConfig) extends AutoCloseable:
-    val server = io.github.quafadas.sjsls.LiveServer.main(lcs).allocated
-
-    server.map(_._1).unsafeRunSync()
+    // Run once: `allocated` starts a new server every time it is run, so close() has to use the finalizer from this run.
+    private val (_, shutdown) = io.github.quafadas.sjsls.LiveServer.main(lcs).allocated.unsafeRunSync()
 
     override def close(): Unit =
       // This is the shutdown hook for http4s
       println("Shutting down server...")
-      server.map(_._2).flatten.unsafeRunSync()
+      shutdown.unsafeRunSync()
     end close
   end RefreshServer
 

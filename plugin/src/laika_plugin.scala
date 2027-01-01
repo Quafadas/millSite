@@ -190,7 +190,10 @@ trait LaikaModule extends Module:
       )
       .site
       .inlineJS(
-        """const sse = new EventSource("/refresh/v1/sse");
+        // The dev server puts the id of the current build in index.html. Sending it back means a page that missed a
+        // refresh while loading is told to reload as soon as it connects.
+        """const build = document.querySelector('meta[name="sjsls-build"]')?.content;
+const sse = new EventSource("/refresh/v1/sse" + (build ? "?build=" + encodeURIComponent(build) : ""));
 sse.addEventListener("message", (e) => {
 const msg = JSON.parse(e.data);
 
